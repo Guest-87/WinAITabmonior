@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace AiUsageTaskbar
+{
+    /// <summary>Position and last known percentages. Never holds tokens.</summary>
+    public sealed class State
+    {
+        /// <summary>Distance from the taskbar's left edge at 100% scale, or null for the default place.</summary>
+        public int? Offset { get; set; }
+        public Dictionary<string, Usage> Last { get; set; }
+        public State() { Last = new Dictionary<string, Usage>(); }
+
+        static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiUsageTaskbar", "state.json"); } }
+
+        public static State Load()
+        {
+            try { return new JavaScriptSerializer().Deserialize<State>(File.ReadAllText(FilePath)) ?? new State(); }
+            catch (Exception) { return new State(); } // first run or damaged file: start fresh
+        }
+        public void Save()
+        {
+            try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this)); }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    internal static class Autostart
+    {
+        const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "AiUsageTaskbar";
+        static string Command { get { return "\"" + System.Windows.Forms.Application.ExecutablePath + "\""; } }
+        public static bool Enabled
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k != null && string.Equals(k.GetValue(Name) as string, Command, StringComparison.OrdinalIgnoreCase); }
+            set { using (var k = Registry.CurrentUser.CreateSubKey(Key)) { if (value) k.SetValue(Name, Command); else k.DeleteValue(Name, false); } }
+        }
+    }
+}

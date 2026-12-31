@@ -1,0 +1,41 @@
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.IO;
+using AiUsageTaskbar;
+static class Tests {
+  static int bad;
+  static void Eq(object a, object b, string n) { if (!Equals(a,b)) { bad++; Console.WriteLine("FAIL "+n+": "+a+" != "+b); } else Console.WriteLine("ok "+n); }
+  static string Msg(Action a) { try { a(); return "none"; } catch (UsageException e) { return e.Message; } }
+  static int Main(string[] args) {
+    var now = new DateTime(2026,12,31,4,0,0,DateTimeKind.Utc);
+    var c = ClaudeSource.Parse("{\"five_hour\":{\"utilization\":37.9,\"resets_at\":\"2026-12-31T06:30:00.123+00:00\"},\"seven_day\":{\"utilization\":72,\"resets_at\":\"2027-01-03T00:00:00Z\"},\"limits\":[]}", now);
+    Eq(Render.Percent(c.FiveHour, now), "37", "claude 5h rounds down"); Eq(c.Week.Percent, 72.0, "claude week");
+    Eq(c.FiveHour.ResetsAtUtc.Value.Hour, 6, "claude reset is UTC");
+    var idle = ClaudeSource.Parse("{\"five_hour\":null,\"seven_day\":{\"utilization\":5,\"resets_at\":null}}", now);
+    Eq(Render.Percent(idle.FiveHour, now), "0", "claude idle window is 0");
+    Eq(Msg(() => ClaudeSource.Parse("{\"x\":1}", now)), "Claude 用量格式已變更", "claude unknown shape");
+    long r = (long)(now.AddHours(3) - new DateTime(1970,1,1)).TotalSeconds;
+    var x = CodexSource.Parse("{\"plan_type\":\"plus\",\"rate_limit\":{\"primary_window\":{\"used_percent\":12,\"limit_window_seconds\":18000,\"reset_at\":"+r+"},\"secondary_window\":{\"used_percent\":91,\"limit_window_seconds\":604800,\"reset_at\":"+(r+200000)+"}}}", now);
+    Eq(x.FiveHour.Percent, 12.0, "codex 5h"); Eq(x.Week.Percent, 91.0, "codex week"); Eq(x.FiveHour.ResetsAtUtc, (DateTime?)now.AddHours(3), "codex reset");
+    var only = CodexSource.Parse("{\"rate_limit\":{\"primary_window\":{\"used_percent\":8,\"limit_window_seconds\":604800,\"reset_at\":"+r+"},\"secondary_window\":null}}", now);
+    Eq(only.FiveHour, null, "codex week-only has no 5h"); Eq(only.Week.Percent, 8.0, "codex week-only");
+    Eq(Render.Percent(x.FiveHour, now.AddHours(4)), "–", "expired window is unknown");
+    string ok = "{\"timestamp\":\"2026-12-31T03:00:00Z\",\"payload\":{\"type\":\"token_count\",\"rate_limits\":{\"limit_id\":\"codex\",\"primary\":{\"used_percent\":44.0,\"window_minutes\":300,\"resets_at\":"+r+"},\"secondary\":{\"used_percent\":55.0,\"window_minutes\":10080,\"resets_at\":"+r+"}}}}";
+    var log = CodexSource.LastInLog("cut\"rate_limits\"}\n"+ok+"\n"+ok.Replace("\"codex\"","\"codex_other\"").Replace("44.0","1.0")+"\n{\"payload\":{\"rate_lim", now);
+    Eq(log.FiveHour.Percent, 44.0, "log fallback skips other limits and cut lines"); Eq(log.FetchedAtUtc.Hour, 3, "log keeps its own time");
+    var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
+    var cl = new ClaudeSource(dir);
+    Eq(Msg(() => cl.ReadToken(now)), "找不到 Claude Code 登入資料，請先登入 Claude Code", "no credentials");
+    File.WriteAllText(cl.CredentialPath, "{\"claudeAiOauth\":{\"accessToken\":\"t\",\"expiresAt\":1000}}");
+    Eq(Msg(() => cl.ReadToken(now)), "登入已過期，請開啟一次 Claude Code", "expired token");
+    File.WriteAllText(cl.CredentialPath, "{\"claudeAiOauth\":{\"accessToken\":\"t\",\"expiresAt\":4102444800000}}");
+    Eq(cl.ReadToken(now), "t", "valid token");
+    if (args.Length > 0) foreach (var light in new[]{false,true}) {
+      var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} };
+      var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c,Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
+      using (var o = new Bitmap(1300,760)) using (var g = Graphics.FromImage(o)) {
+        g.Clear(light?Color.FromArgb(235,238,242):Color.FromArgb(32,34,38)); int i=0;
+        foreach (var set in new[]{rows,stale}) { using (var b=Render.Bar(set,2,light,now)) g.DrawImage(b,20,20+i*80,b.Width,b.Height); using (var p=Render.Panel(set,1.8f,light,now)) g.DrawImage(p,20+i*620,200,p.Width,p.Height); i++; }
+        o.Save(Path.Combine(args[0], light?"light.png":"dark.png"), ImageFormat.Png); }
+    }
+    Console.WriteLine(bad==0?"ALL PASS":bad+" FAILED"); return bad;
+  }
+}
