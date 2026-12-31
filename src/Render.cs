@@ -117,15 +117,6 @@ namespace AiUsageTaskbar
             using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, Snap(f, midY - r.Y - r.Height / 2), StringFormat.GenericTypographic);
         }
 
-        /// <summary>Puts the first letter over the tens digit and the second over the ones digit. Letters too wide for that move apart evenly.</summary>
-        static void LabelOver(Graphics g, string two, Font f, Color c, float mid, float digit, float minGap, float midY)
-        {
-            RectangleF a = Ink(two.Substring(0, 1), f), b = Ink(two.Substring(1), f);
-            float half = Math.Max(digit, a.Width / 2 + minGap + b.Width / 2) / 2;
-            Text(g, two.Substring(0, 1), f, c, mid - half - a.X - a.Width / 2, midY);
-            Text(g, two.Substring(1), f, c, mid + half - b.X - b.Width / 2, midY);
-        }
-
         /// <summary>The area the letters really cover when drawn at 0,0.</summary>
         static RectangleF Ink(string s, Font f)
         {
@@ -195,7 +186,9 @@ namespace AiUsageTaskbar
                                 // The number and its % sign are centered in the column as one.
                                 float sw = Width(m, s, vf); var ink = Ink(s, vf);
                                 float at = (float)Math.Round(center - (ink.X + (known ? sw + Ink("%", uf).Right : ink.Right)) / 2);
-                                LabelOver(g, five ? "5h" : "WK", label, t.Dim, at + sw / 2, Width(m, "8", value), scale, labelY);
+                                // The label is centered over the digits alone, without the % sign.
+                                var text = five ? "5H" : "WK"; var over = Ink(text, label);
+                                Text(g, text, label, t.Dim, at + ink.X + ink.Width / 2 - over.X - over.Width / 2, labelY);
                                 Text(g, s, vf, ValueColor(win, r.Stale || !known, t), at, valueY);
                                 if (known) Text(g, "%", uf, t.Dim, at + sw, valueY + scale);
                             }
