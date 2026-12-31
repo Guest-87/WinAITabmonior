@@ -107,6 +107,15 @@ namespace AiUsageTaskbar
             using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
         }
 
+        /// <summary>Puts the first letter over the tens digit and the second over the ones digit. Letters too wide for that move apart evenly.</summary>
+        static void LabelOver(Graphics g, string two, Font f, Color c, float mid, float digit, float minGap, float midY)
+        {
+            RectangleF a = Ink(two.Substring(0, 1), f), b = Ink(two.Substring(1), f);
+            float half = Math.Max(digit, a.Width / 2 + minGap + b.Width / 2) / 2;
+            Text(g, two.Substring(0, 1), f, c, mid - half - a.X - a.Width / 2, midY);
+            Text(g, two.Substring(1), f, c, mid + half - b.X - b.Width / 2, midY);
+        }
+
         /// <summary>The area the letters really cover when drawn at 0,0.</summary>
         static RectangleF Ink(string s, Font f)
         {
@@ -164,15 +173,13 @@ namespace AiUsageTaskbar
                         float center = x + gap + names + gap + number / 2;
                         foreach (var five in Shown(r))
                         {
-                            var text = five ? "5h" : "WK";
-                            var ink = Ink(text, label);
-                            Text(g, text, label, t.Dim, center - ink.X - ink.Width / 2, labelY);
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
                             var s = Percent(win, nowUtc); var known = s != "–";
                             if (s.Length == 1 && known) s = "0" + s;
-                            // The number and its % sign are centered as one, under the label.
-                            float sw = Width(m, s, value); ink = Ink(s, value);
+                            // The number and its % sign are centered in the column as one.
+                            float sw = Width(m, s, value); var ink = Ink(s, value);
                             float at = center - (ink.X + (known ? sw + Ink("%", unit).Right : ink.Right)) / 2;
+                            LabelOver(g, five ? "5h" : "WK", label, t.Dim, at + sw / 2, Width(m, "8", value), scale, labelY);
                             Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
                             if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
                             center += number + gap;
