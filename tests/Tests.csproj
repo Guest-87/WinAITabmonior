@@ -5,9 +5,10 @@
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Usage.cs;../src/ClaudeCli.cs;../src/Render.cs" />
+    <Compile Include="../src/Usage.cs;../src/State.cs;../src/ClaudeCli.cs;../src/Render.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

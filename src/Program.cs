@@ -69,6 +69,9 @@ namespace AiUsageTaskbar
             _menu.Items.Add(auto);
             _menu.Items.Add(ShownMenu());
             _menu.Items.Add(WidthMenu());
+            _menu.Items.Add(FontMenu());
+            _menu.Items.Add(Choice("字型大小", new[] { "小", "中", "大" }, () => _state.Text.Size, i => _state.Text.Size = i));
+            _menu.Items.Add(Choice("字重", new[] { "標準", "粗體" }, () => _state.Text.Bold ? 1 : 0, i => _state.Text.Bold = i == 1));
             _menu.Items.Add("登入 Claude…", null, (o, e) => SignIn());
             _menu.Items.Add("回到預設位置", null, (o, e) => { _state.Offset = null; _state.Save(); Layout(); });
             _menu.Items.Add(new ToolStripSeparator());
@@ -122,6 +125,49 @@ namespace AiUsageTaskbar
             menu.DropDownItems.Add(new ToolStripMenuItem("也可以拖曳小工具的左右邊緣") { Enabled = false });
             StayOpen(menu);
             return menu;
+        }
+
+        /// <summary>A submenu where exactly one entry is checked.</summary>
+        ToolStripMenuItem Choice(string title, string[] names, Func<int> get, Action<int> set)
+        {
+            var menu = new ToolStripMenuItem(title);
+            Action sync = () => { for (int i = 0; i < names.Length; i++) ((ToolStripMenuItem)menu.DropDownItems[i]).Checked = i == get(); };
+            for (int n = 0; n < names.Length; n++)
+            {
+                int i = n;
+                menu.DropDownItems.Add(names[i], null, (o, e) => { set(i); _state.Save(); sync(); Layout(); });
+            }
+            menu.DropDownOpening += (o, e) => sync();
+            StayOpen(menu);
+            return menu;
+        }
+
+        ToolStripMenuItem FontMenu()
+        {
+            string[] common = { "Yu Gothic UI", "Microsoft JhengHei UI", "Segoe UI", "Segoe UI Variable Text", "Noto Sans TC", "Bahnschrift", "Consolas", "Cascadia Mono", "Arial" };
+            string[] installed;
+            using (var all = new System.Drawing.Text.InstalledFontCollection()) installed = all.Families.Select(f => f.Name).ToArray();
+            var names = common.Where(n => installed.Contains(n)).ToArray();
+            var menu = Choice("字型", names, () => Array.IndexOf(names, _state.Text.Family), i => _state.Text.Family = names[i]);
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            var more = new ToolStripMenuItem("更多字型…");
+            more.Click += (o, e) => { _menu.Close(ToolStripDropDownCloseReason.CloseCalled); PickFont(); };
+            menu.DropDownItems.Add(more);
+            menu.DropDownOpening += (o, e) => { var other = Array.IndexOf(names, _state.Text.Family) < 0; more.Checked = other; more.Text = other ? "更多字型…（" + _state.Text.Family + "）" : "更多字型…"; };
+            return menu;
+        }
+
+        void PickFont()
+        {
+            using (var current = new Font(_state.Text.Family, 12))
+            using (var d = new FontDialog { ShowEffects = false, AllowScriptChange = false, Font = current })
+                try
+                {
+                    // Only the family is used. Size and weight have their own menus.
+                    if (d.ShowDialog() != DialogResult.OK) return;
+                    _state.Text.Family = d.Font.FontFamily.Name; _state.Save(); Layout();
+                }
+                catch (ArgumentException) { MessageBox.Show("這個字型不能使用，請選擇 TrueType 字型。", "AI Usage Taskbar"); }
         }
 
         /// <summary>Keeps the menu open after a click inside this submenu, so that several choices take one visit.</summary>
@@ -193,9 +239,9 @@ namespace AiUsageTaskbar
 
             var scale = Native.GetDpiForWindow(tray) / 96f; var light = LightTaskbar(); var now = DateTime.UtcNow;
             var rows = Rows();
-            var key = scale + "|" + light + "|" + _state.Extra + "|" + string.Join("|", rows.Select(r => r.Name + r.ShowFiveHour + r.ShowWeek + r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
+            var key = scale + "|" + light + "|" + _state.Extra + "|" + _state.Text.Family + _state.Text.Size + _state.Text.Bold + "|" + string.Join("|", rows.Select(r => r.Name + r.ShowFiveHour + r.ShowWeek + r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
             if (key != _drawn || !_bar.Visible || At(bar, tray, scale) != _at)
-                using (var bmp = Render.Bar(rows, scale, light, now, _state.Extra))
+                using (var bmp = Render.Bar(rows, scale, light, now, _state.Extra, _state.Text))
                 {
                     _size = bmp.Size; _at = At(bar, tray, scale); _drawn = key;
                     _bar.Draw(bmp, _at);
@@ -229,9 +275,9 @@ namespace AiUsageTaskbar
             _bar.Resizing += (left, right, fromLeft) =>
             {
                 var scale = Native.GetDpiForWindow(tray) / 96f; var rows = Rows(); var light = LightTaskbar(); var now = DateTime.UtcNow;
-                int natural; using (var b = Render.Bar(rows, scale, light, now)) natural = b.Width;
+                int natural; using (var b = Render.Bar(rows, scale, light, now, 0, _state.Text)) natural = b.Width;
                 _state.Extra = Math.Max(Render.MinExtra, Math.Min(Render.MaxExtra, (right - left - natural) / scale / Render.Gaps(rows)));
-                using (var b = Render.Bar(rows, scale, light, now, _state.Extra))
+                using (var b = Render.Bar(rows, scale, light, now, _state.Extra, _state.Text))
                 {
                     _size = b.Size; _at = new Point(fromLeft ? right - b.Width : left, _at.Y);
                     _bar.Draw(b, _at);
@@ -251,7 +297,7 @@ namespace AiUsageTaskbar
             var tray = Native.FindWindow("Shell_TrayWnd", null);
             if (tray == IntPtr.Zero || !_panel.Alive) return;
             var scale = Native.GetDpiForWindow(tray) / 96f; var area = Screen.FromPoint(_at).Bounds;
-            using (var bmp = Render.Panel(Rows(), scale, LightTaskbar(), DateTime.UtcNow))
+            using (var bmp = Render.Panel(Rows(), scale, LightTaskbar(), DateTime.UtcNow, _state.Text.Family))
             {
                 int gap = (int)(14 * scale), x = Math.Max(area.Left + gap, Math.Min(_at.X + (_size.Width - bmp.Width) / 2, area.Right - bmp.Width - gap));
                 int y = _at.Y - bmp.Height - gap;

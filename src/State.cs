@@ -15,8 +15,9 @@ namespace AiUsageTaskbar
         public float Extra { get; set; }
         /// <summary>Items the user turned off, such as "Codex.5h" or "Claude.week".</summary>
         public List<string> Hidden { get; set; }
+        public TextStyle Text { get; set; }
         public Dictionary<string, Usage> Last { get; set; }
-        public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); }
+        public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); Text = new TextStyle(); }
 
         static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiUsageTaskbar", "state.json"); } }
 

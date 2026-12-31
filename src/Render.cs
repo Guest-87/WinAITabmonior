@@ -23,6 +23,17 @@ namespace AiUsageTaskbar
         public bool ShowFiveHour = true, ShowWeek = true;
     }
 
+    /// <summary>The user's text settings.</summary>
+    public sealed class TextStyle
+    {
+        public string Family { get; set; }
+        /// <summary>0 small, 1 medium, 2 large.</summary>
+        public int Size { get; set; }
+        public bool Bold { get; set; }
+        public TextStyle() { Family = "Yu Gothic UI"; Size = 2; Bold = true; }
+        public float Factor { get { return Size <= 0 ? 0.9f : Size == 1 ? 1f : 1.12f; } }
+    }
+
     /// <summary>Draws the capsules and the hover panel. Has no window code, so it can be tested alone.</summary>
     public static class Render
     {
@@ -56,7 +67,23 @@ namespace AiUsageTaskbar
             return w.Percent >= 90 ? t.Crit : w.Percent >= 70 ? t.Warn : t.Text;
         }
 
-        static Font F(float px, FontStyle s) { return new Font("Microsoft JhengHei UI", px, s, GraphicsUnit.Pixel); }
+        // Kept, because a Font goes on using its family.
+        static readonly Dictionary<string, FontFamily> Families = new Dictionary<string, FontFamily>();
+
+        static Font F(string family, float px, bool bold)
+        {
+            FontFamily f;
+            if (!Families.TryGetValue(family ?? "", out f))
+            {
+                try { f = new FontFamily(family ?? ""); }
+                catch (ArgumentException) { f = new FontFamily(GenericFontFamilies.SansSerif); } // not installed
+                Families[family ?? ""] = f;
+            }
+            var s = bold ? FontStyle.Bold : FontStyle.Regular;
+            // Some families lack a regular or a bold style.
+            if (!f.IsStyleAvailable(s)) s = f.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : f.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold : FontStyle.Italic;
+            return new Font(f, px, s, GraphicsUnit.Pixel);
+        }
 
         static Graphics Begin(Bitmap b)
         {
@@ -104,16 +131,17 @@ namespace AiUsageTaskbar
 
         /// <summary>One capsule per service, side by side: the name on the left, then each label above its number.</summary>
         /// <param name="extra">Added to each gap, at 100% scale. This is how the user's width is kept, so it still fits when the shown items change.</param>
-        public static Bitmap Bar(IList<Row> rows, float scale, bool light, DateTime nowUtc, float extra = 0)
+        public static Bitmap Bar(IList<Row> rows, float scale, bool light, DateTime nowUtc, float extra = 0, TextStyle style = null)
         {
             var t = Theme.For(light);
+            style = style ?? new TextStyle(); float fs = scale * style.Factor;
             extra = Math.Max(MinExtra, Math.Min(MaxExtra, extra));
             float h = 40 * scale, gap = (6 + extra) * scale, between = 4 * scale;
             float labelY = 12 * scale, valueY = 27 * scale;
-            using (var name = F(12 * scale, FontStyle.Bold))
-            using (var label = F(11 * scale, FontStyle.Regular))
-            using (var value = F(14 * scale, FontStyle.Bold))
-            using (var unit = F(10.5f * scale, FontStyle.Regular))
+            using (var name = F(style.Family, 12 * fs, style.Bold))
+            using (var label = F(style.Family, 11 * fs, false))
+            using (var value = F(style.Family, 14 * fs, style.Bold))
+            using (var unit = F(style.Family, 10.5f * fs, false))
             using (var probe = new Bitmap(1, 1))
             using (var m = Begin(probe))
             {
@@ -180,14 +208,14 @@ namespace AiUsageTaskbar
             return span + "後重置（" + day + local.ToString("HH:mm", CultureInfo.InvariantCulture) + "）";
         }
 
-        public static Bitmap Panel(IList<Row> rows, float scale, bool light, DateTime nowUtc)
+        public static Bitmap Panel(IList<Row> rows, float scale, bool light, DateTime nowUtc, string family = "Yu Gothic UI")
         {
             var t = Theme.For(light);
             float pad = 14 * scale, line = 21 * scale, meter = 5 * scale, w = 320 * scale;
             float block = line + 2 * (line + meter + 5 * scale) + line, sep = 10 * scale;
             var bmp = new Bitmap((int)w, (int)Math.Ceiling(pad * 2 + rows.Count * block + (rows.Count - 1) * sep), PixelFormat.Format32bppPArgb);
-            using (var head = F(14 * scale, FontStyle.Bold))
-            using (var text = F(12 * scale, FontStyle.Regular))
+            using (var head = F(family, 14 * scale, true))
+            using (var text = F(family, 12 * scale, false))
             using (var g = Begin(bmp))
             using (var bg = new SolidBrush(t.Panel))
             using (var shape = Round(new RectangleF(0, 0, bmp.Width - 1, bmp.Height - 1), 16 * scale))

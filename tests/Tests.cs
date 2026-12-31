@@ -37,6 +37,10 @@ static class Tests {
     Eq(width(true,false,0) < width(true,true,0), true, "one item is narrower");
     Eq(Math.Abs(width(true,true,10) - width(true,true,0) - 40) <= 1, true, "extra width goes to each of 4 gaps");
     Eq(width(true,true,-99), width(true,true,Render.MinExtra), "width has a minimum");
+    Func<int,bool,int> styled = (sz,bd) => { using (var b = Render.Bar(new List<Row>{ new Row{Name="Codex",Usage=x} },1,false,now,0,new TextStyle{Size=sz,Bold=bd,Family="No Such Font"})) return b.Width; };
+    Eq(styled(0,true) < styled(1,true) && styled(1,true) < styled(2,true), true, "text sizes, unknown font falls back");
+    Eq(styled(1,false) <= styled(1,true), true, "regular weight");
+    Eq(new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<State>("{\"Offset\":5,\"Last\":{}}").Text.Size, 2, "old settings file gets text defaults");
     Eq(Render.Gaps(new List<Row>{ new Row(), new Row{ShowWeek=false} }), 7, "gap count");
     if (args.Length > 0) { var l = new[]{ new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x,ShowFiveHour=false}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c,ShowWeek=false} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} } };
       using (var o = new Bitmap(800,400)) using (var g = Graphics.FromImage(o)) { g.Clear(Color.FromArgb(32,34,38)); for (int k=0;k<4;k++) using (var b=Render.Bar(l[k],2,false,now,k==2?-3:k==3?14:0)) g.DrawImage(b,20,10+k*95,b.Width,b.Height); o.Save(Path.Combine(args[0],"options.png"),ImageFormat.Png); } }
