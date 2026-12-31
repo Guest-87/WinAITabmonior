@@ -77,48 +77,48 @@ namespace AiUsageTaskbar
             return p;
         }
 
-        /// <summary>One capsule per service, stacked so that the bar fits between the icons and the notification area.</summary>
+        /// <summary>One capsule per service, side by side, with each label above its number.</summary>
         public static Bitmap Bar(IList<Row> rows, float scale, bool light, DateTime nowUtc)
         {
             var t = Theme.For(light);
-            float h = 20 * scale, pad = 7 * scale, dot = 5 * scale, gap = 4 * scale, between = 2 * scale;
-            using (var name = F(11.5f * scale, FontStyle.Bold))
-            using (var label = F(10.5f * scale, FontStyle.Regular))
-            using (var value = F(12 * scale, FontStyle.Bold))
+            float h = 40 * scale, pad = 7 * scale, column = 7 * scale, space = 3 * scale, between = 4 * scale;
+            float labelY = 12 * scale, valueY = 27 * scale;
+            using (var name = F(11 * scale, FontStyle.Bold))
+            using (var label = F(11 * scale, FontStyle.Regular))
+            using (var value = F(14 * scale, FontStyle.Bold))
+            using (var unit = F(10.5f * scale, FontStyle.Regular))
             using (var probe = new Bitmap(1, 1))
             using (var m = Begin(probe))
             {
-                float number = Width(m, "100", value), unit = Width(m, "%", label), names = 0;
+                // Fixed columns, so the bar doesn't jump when a number changes. "100%" runs a little into the gaps.
+                float percent = Width(m, "%", unit), number = Width(m, "88", value) + percent;
                 float l5 = Width(m, "5h", label), lw = Width(m, "週", label);
-                foreach (var r in rows) names = Math.Max(names, Width(m, r.Name, name));
-                float w = pad + dot + gap + names + 1.5f * gap + l5 + gap / 2 + number + unit + 1.5f * gap + lw + gap / 2 + number + unit + pad;
-                var bmp = new Bitmap((int)Math.Ceiling(w), (int)Math.Ceiling(rows.Count * (h + between) - between), PixelFormat.Format32bppPArgb);
+                Func<Row, float> first = r => Math.Max(Width(m, r.Name, name) + space + l5, number);
+                float second = Math.Max(lw, number), total = -between;
+                foreach (var r in rows) total += between + pad + first(r) + column + second + pad;
+                var bmp = new Bitmap((int)Math.Ceiling(total), (int)Math.Ceiling(h), PixelFormat.Format32bppPArgb);
                 using (var g = Begin(bmp))
                 {
-                    float y = 0;
+                    float x = 0;
                     foreach (var r in rows)
                     {
-                        float mid = y + h / 2, c = pad;
-                        using (var p = Round(new RectangleF(0, y, w - 1, h - 1), h - 1))
+                        float c1 = first(r), w = pad + c1 + column + second + pad;
+                        using (var p = Round(new RectangleF(x, 0, w - 1, h - 1), 24 * scale))
                         using (var b = new SolidBrush(t.Capsule)) g.FillPath(b, p);
-                        var accent = Darken(r.Accent, light);
-                        using (var b = new SolidBrush(accent)) g.FillEllipse(b, c, mid - dot / 2, dot, dot);
-                        c += dot + gap;
-                        Text(g, r.Name, name, accent, c, mid);
-                        c += names + 1.5f * gap;
+                        float nameW = Width(m, r.Name, name), left = x + pad + (c1 - nameW - space - l5) / 2;
+                        Text(g, r.Name, name, Darken(r.Accent, light), left, labelY);
+                        Text(g, "5h", label, t.Dim, left + nameW + space, labelY);
+                        Text(g, "週", label, t.Dim, x + pad + c1 + column + (second - lw) / 2, labelY);
                         foreach (var five in new[] { true, false })
                         {
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
-                            Text(g, five ? "5h" : "週", label, t.Dim, c, mid);
-                            c += (five ? l5 : lw) + gap / 2;
-                            var s = Percent(win, nowUtc);
-                            // Right-aligned in a fixed width, so the bar doesn't jump when a number changes.
-                            Text(g, s, value, ValueColor(win, r.Stale || s == "–", t), c + number - Width(m, s, value), mid);
-                            c += number;
-                            if (s != "–") Text(g, "%", label, t.Dim, c, mid);
-                            c += unit + 1.5f * gap;
+                            var s = Percent(win, nowUtc); var known = s != "–";
+                            float sw = Width(m, s, value), center = five ? x + pad + c1 / 2 : x + pad + c1 + column + second / 2;
+                            float at = center - (sw + (known ? percent : 0)) / 2;
+                            Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
+                            if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
                         }
-                        y += h + between;
+                        x += w + between;
                     }
                 }
                 return bmp;

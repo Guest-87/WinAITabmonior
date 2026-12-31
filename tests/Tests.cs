@@ -33,9 +33,9 @@ static class Tests {
     Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(dir,"claude-code","2.1.10","claude.exe"), "newest bundled CLI by version");
     var nested = Path.Combine(dir,"claude-code","2.1.358","30b9"); Directory.CreateDirectory(nested); File.WriteAllText(Path.Combine(nested,"claude.exe"), "");
     Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(nested,"claude.exe"), "bundled CLI one folder deeper");
-    if (args.Length > 0) foreach (var light in new[]{false,true}) {
+    if (args.Length > 0) { using (var b=Render.Bar(new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} },1,false,now)) Console.WriteLine("bar at 100%: "+b.Width+"x"+b.Height); } if (args.Length > 0) foreach (var light in new[]{false,true}) {
       var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} };
-      var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c,Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
+      var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=new Usage{FiveHour=new Window{Percent=100},Week=new Window{Percent=100}},Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
       using (var o = new Bitmap(1300,760)) using (var g = Graphics.FromImage(o)) {
         g.Clear(light?Color.FromArgb(235,238,242):Color.FromArgb(32,34,38)); int i=0;
         foreach (var set in new[]{rows,stale}) { using (var b=Render.Bar(set,2,light,now)) g.DrawImage(b,20,20+i*80,b.Width,b.Height); using (var p=Render.Panel(set,1.8f,light,now)) g.DrawImage(p,20+i*620,200,p.Width,p.Height); i++; }
