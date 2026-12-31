@@ -18,6 +18,9 @@ namespace AiUsageTaskbar
                     try { candidates.Add(Path.Combine(d.Trim('"'), n)); } catch (ArgumentException) { } // malformed PATH entry
             // The Claude desktop app brings its own copy.
             candidates.Add(Newest(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude", "claude-code")));
+            // The Store edition of the desktop app keeps it here, in a folder per package.
+            var store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+            if (Directory.Exists(store)) candidates.AddRange(Directory.GetDirectories(store, "claude_*").Select(d => Newest(Path.Combine(d, "claude-code"))));
             return candidates.FirstOrDefault(p => p != null && File.Exists(p));
         }
 
@@ -26,7 +29,10 @@ namespace AiUsageTaskbar
             if (!Directory.Exists(versionsDir)) return null;
             Version v;
             return new DirectoryInfo(versionsDir).GetDirectories().Where(d => Version.TryParse(d.Name, out v))
-                .OrderByDescending(d => Version.Parse(d.Name)).Select(d => Path.Combine(d.FullName, "claude.exe")).FirstOrDefault(File.Exists);
+                .OrderByDescending(d => Version.Parse(d.Name))
+                // Either <version>\claude.exe or <version>\<build>\claude.exe.
+                .SelectMany(d => new[] { d }.Concat(d.GetDirectories().OrderByDescending(b => b.LastWriteTimeUtc)))
+                .Select(d => Path.Combine(d.FullName, "claude.exe")).FirstOrDefault(File.Exists);
         }
 
         static ProcessStartInfo Command(string exe, string args)

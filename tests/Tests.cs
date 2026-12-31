@@ -31,6 +31,8 @@ static class Tests {
     Directory.CreateDirectory(Path.Combine(dir,"claude-code","2.1.9")); Directory.CreateDirectory(Path.Combine(dir,"claude-code","2.1.10"));
     foreach (var v in new[]{"2.1.9","2.1.10"}) File.WriteAllText(Path.Combine(dir,"claude-code",v,"claude.exe"), "");
     Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(dir,"claude-code","2.1.10","claude.exe"), "newest bundled CLI by version");
+    var nested = Path.Combine(dir,"claude-code","2.1.358","30b9"); Directory.CreateDirectory(nested); File.WriteAllText(Path.Combine(nested,"claude.exe"), "");
+    Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(nested,"claude.exe"), "bundled CLI one folder deeper");
     if (args.Length > 0) foreach (var light in new[]{false,true}) {
       var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} };
       var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c,Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
