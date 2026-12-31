@@ -67,6 +67,8 @@ namespace AiUsageTaskbar
             _menu.Opening += (o, e) => auto.Checked = Autostart.Enabled;
             _menu.Items.Add("立即更新", null, (o, e) => { foreach (var m in _monitors) m.RefreshSoon(DateTime.UtcNow); });
             _menu.Items.Add(auto);
+            _menu.Items.Add(ShownMenu());
+            _menu.Items.Add(WidthMenu());
             _menu.Items.Add("登入 Claude…", null, (o, e) => SignIn());
             _menu.Items.Add("回到預設位置", null, (o, e) => { _state.Offset = null; _state.Save(); Layout(); });
             _menu.Items.Add(new ToolStripSeparator());
@@ -77,6 +79,59 @@ namespace AiUsageTaskbar
             _timer.Tick += (o, e) => Tick();
             _timer.Start();
             Tick();
+        }
+
+        static string ItemKey(string name, bool five) { return name + (five ? ".5h" : ".week"); }
+        bool IsShown(string name, bool five) { return !_state.Hidden.Contains(ItemKey(name, five)); }
+
+        /// <summary>One checkbox for each number. An AI with both turned off disappears.</summary>
+        ToolStripMenuItem ShownMenu()
+        {
+            var menu = new ToolStripMenuItem("顯示項目"); var items = new List<ToolStripMenuItem>();
+            Action sync = () =>
+            {
+                foreach (var i in items) i.Checked = !_state.Hidden.Contains((string)i.Tag);
+                // The last one can't be turned off, or there would be nothing left to right-click.
+                foreach (var i in items) i.Enabled = !i.Checked || items.Count(j => j.Checked) > 1;
+            };
+            foreach (var m in _monitors)
+                foreach (var five in new[] { true, false })
+                {
+                    var item = new ToolStripMenuItem(m.Source.Name + (five ? "　5 小時" : "　每週")) { Tag = ItemKey(m.Source.Name, five) };
+                    item.Click += (o, e) =>
+                    {
+                        var key = (string)item.Tag;
+                        if (!_state.Hidden.Remove(key)) _state.Hidden.Add(key);
+                        _state.Save(); sync(); Layout();
+                    };
+                    items.Add(item); menu.DropDownItems.Add(item);
+                }
+            menu.DropDownOpening += (o, e) => sync();
+            StayOpen(menu);
+            return menu;
+        }
+
+        ToolStripMenuItem WidthMenu()
+        {
+            var menu = new ToolStripMenuItem("寬度");
+            Action<float> set = x => { _state.Extra = Math.Max(Render.MinExtra, Math.Min(Render.MaxExtra, x)); _state.Save(); Layout(); };
+            menu.DropDownItems.Add("加寬", null, (o, e) => set(_state.Extra + 2));
+            menu.DropDownItems.Add("縮窄", null, (o, e) => set(_state.Extra - 2));
+            menu.DropDownItems.Add("預設寬度", null, (o, e) => set(0));
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            menu.DropDownItems.Add(new ToolStripMenuItem("也可以拖曳小工具的左右邊緣") { Enabled = false });
+            StayOpen(menu);
+            return menu;
+        }
+
+        /// <summary>Keeps the menu open after a click inside this submenu, so that several choices take one visit.</summary>
+        void StayOpen(ToolStripMenuItem sub)
+        {
+            ToolStripDropDownClosingEventHandler keep = (o, e) =>
+            {
+                if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && sub.DropDown.Visible && sub.DropDown.Bounds.Contains(Cursor.Position)) e.Cancel = true;
+            };
+            sub.DropDown.Closing += keep; _menu.Closing += keep;
         }
 
         static void SignIn()
@@ -94,7 +149,7 @@ namespace AiUsageTaskbar
 
         void Tick()
         {
-            foreach (var m in _monitors) m.Tick(DateTime.UtcNow);
+            foreach (var m in _monitors) if (IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)) m.Tick(DateTime.UtcNow);
             Layout();
             var over = _bar != null && _bar.Visible && !_bar.Dragging && !_menu.Visible && new Rectangle(_at, _size).Contains(Cursor.Position);
             if (!over) { _hoverSince = DateTime.MaxValue; if (_panel != null) _panel.Hide(); }
@@ -105,7 +160,7 @@ namespace AiUsageTaskbar
         List<Row> Rows()
         {
             var now = DateTime.UtcNow;
-            return _monitors.Select(m => new Row { Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
+            return _monitors.Where(m => IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)).Select(m => new Row { ShowFiveHour = IsShown(m.Source.Name, true), ShowWeek = IsShown(m.Source.Name, false), Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
         }
 
         static bool LightTaskbar()
@@ -138,9 +193,9 @@ namespace AiUsageTaskbar
 
             var scale = Native.GetDpiForWindow(tray) / 96f; var light = LightTaskbar(); var now = DateTime.UtcNow;
             var rows = Rows();
-            var key = scale + "|" + light + "|" + string.Join("|", rows.Select(r => r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
+            var key = scale + "|" + light + "|" + _state.Extra + "|" + string.Join("|", rows.Select(r => r.Name + r.ShowFiveHour + r.ShowWeek + r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
             if (key != _drawn || !_bar.Visible || At(bar, tray, scale) != _at)
-                using (var bmp = Render.Bar(rows, scale, light, now))
+                using (var bmp = Render.Bar(rows, scale, light, now, _state.Extra))
                 {
                     _size = bmp.Size; _at = At(bar, tray, scale); _drawn = key;
                     _bar.Draw(bmp, _at);
@@ -150,15 +205,11 @@ namespace AiUsageTaskbar
 
         Point At(Rectangle bar, IntPtr tray, float scale)
         {
-            int x;
-            if (_state.Offset.HasValue) x = bar.Left + (int)(_state.Offset.Value * scale);
-            else
-            {
-                // Just left of the notification area.
-                Native.RECT n; var notify = Native.FindWindowEx(tray, IntPtr.Zero, "TrayNotifyWnd", null);
-                x = (notify != IntPtr.Zero && Native.GetWindowRect(notify, out n) && n.Left > bar.Left ? n.Left : bar.Right) - _size.Width - (int)(8 * scale);
-            }
-            return new Point(Math.Max(bar.Left, Math.Min(x, bar.Right - _size.Width)), bar.Top + (bar.Height - _size.Height) / 2);
+            // Never over the notification area, also when the bar grows at a place the user chose earlier.
+            Native.RECT n; var notify = Native.FindWindowEx(tray, IntPtr.Zero, "TrayNotifyWnd", null);
+            int end = notify != IntPtr.Zero && Native.GetWindowRect(notify, out n) && n.Left > bar.Left ? n.Left : bar.Right;
+            int x = _state.Offset.HasValue ? bar.Left + (int)(_state.Offset.Value * scale) : end - _size.Width - (int)(8 * scale);
+            return new Point(Math.Max(bar.Left, Math.Min(x, end - _size.Width)), bar.Top + (bar.Height - _size.Height) / 2);
         }
 
         void CreateWindows(IntPtr tray)
@@ -175,6 +226,24 @@ namespace AiUsageTaskbar
                 _state.Save(); Layout();
             };
             _bar.DragStarted += () => _panel.Hide();
+            _bar.Resizing += (left, right, fromLeft) =>
+            {
+                var scale = Native.GetDpiForWindow(tray) / 96f; var rows = Rows(); var light = LightTaskbar(); var now = DateTime.UtcNow;
+                int natural; using (var b = Render.Bar(rows, scale, light, now)) natural = b.Width;
+                _state.Extra = Math.Max(Render.MinExtra, Math.Min(Render.MaxExtra, (right - left - natural) / scale / Render.Gaps(rows)));
+                using (var b = Render.Bar(rows, scale, light, now, _state.Extra))
+                {
+                    _size = b.Size; _at = new Point(fromLeft ? right - b.Width : left, _at.Y);
+                    _bar.Draw(b, _at);
+                }
+            };
+            _bar.Resized += fromLeft =>
+            {
+                Native.RECT r;
+                // The default place is fixed at its right end, so only a pull on that end needs a place of its own.
+                if ((_state.Offset.HasValue || !fromLeft) && Native.GetWindowRect(tray, out r)) _state.Offset = (int)Math.Round((_at.X - r.Left) / (Native.GetDpiForWindow(tray) / 96f));
+                _state.Save(); _drawn = null; Layout();
+            };
         }
 
         void ShowPanel()
@@ -201,20 +270,27 @@ namespace AiUsageTaskbar
         }
     }
 
-    /// <summary>The capsules: drag sideways to move, right-click for the menu.</summary>
+    /// <summary>The capsules: drag sideways to move, drag an end to change the width, right-click for the menu.</summary>
     internal sealed class BarWindow : LayeredWindow
     {
-        const int WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_RBUTTONUP = 0x205, WM_CAPTURECHANGED = 0x215, WM_MOUSEACTIVATE = 0x21;
+        const int WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_RBUTTONUP = 0x205, WM_CAPTURECHANGED = 0x215, WM_MOUSEACTIVATE = 0x21, WM_SETCURSOR = 0x20;
+        enum Part { Middle, Left, Right }
         public event Action RightClick = delegate { };
         public event Action DragStarted = delegate { };
         public event Action<int> Moved = delegate { };
-        bool _down; int _startX, _left, _top;
+        /// <summary>Wanted left and right edge, and whether the left one is being pulled.</summary>
+        public event Action<int, int, bool> Resizing = delegate { };
+        public event Action<bool> Resized = delegate { };
+        bool _down; int _startX; Native.RECT _start; Part _part;
         public bool Dragging { get; private set; }
 
         public BarWindow(IntPtr owner) : base(owner) { }
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetCapture(IntPtr h);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ReleaseCapture();
+        static Part PartAt(Native.RECT r, int x)
+        {
+            int grip = Math.Max(5, (r.Bottom - r.Top) / 6);
+            return x < r.Left + grip ? Part.Left : x >= r.Right - grip ? Part.Right : Part.Middle;
+        }
 
         protected override void WndProc(ref Message m)
         {
@@ -222,18 +298,28 @@ namespace AiUsageTaskbar
             switch (m.Msg)
             {
                 case WM_MOUSEACTIVATE: m.Result = new IntPtr(3); return; // MA_NOACTIVATE
+                case WM_SETCURSOR:
+                    if (!Native.GetWindowRect(Handle, out r)) break;
+                    Cursor.Current = PartAt(r, Cursor.Position.X) == Part.Middle ? Cursors.Default : Cursors.SizeWE;
+                    m.Result = new IntPtr(1); return;
                 case WM_LBUTTONDOWN:
-                    if (Native.GetWindowRect(Handle, out r)) { _down = true; _startX = Cursor.Position.X; _left = r.Left; _top = r.Top; SetCapture(Handle); }
+                    if (Native.GetWindowRect(Handle, out _start)) { _down = true; _startX = Cursor.Position.X; _part = PartAt(_start, _startX); Native.SetCapture(Handle); }
                     return;
                 case WM_MOUSEMOVE:
                     var dx = Cursor.Position.X - _startX;
                     if (_down && !Dragging && Math.Abs(dx) > 4) { Dragging = true; DragStarted(); }
-                    if (Dragging) Native.SetWindowPos(Handle, IntPtr.Zero, _left + dx, _top, 0, 0, 1 | 4 | 0x10);
+                    if (!Dragging) return;
+                    if (_part == Part.Middle) Native.SetWindowPos(Handle, IntPtr.Zero, _start.Left + dx, _start.Top, 0, 0, 1 | 4 | 0x10);
+                    else if (_part == Part.Left) Resizing(_start.Left + dx, _start.Right, true);
+                    else Resizing(_start.Left, _start.Right + dx, false);
                     return;
-                case WM_LBUTTONUP: ReleaseCapture(); return; // ends in WM_CAPTURECHANGED
+                case WM_LBUTTONUP: Native.ReleaseCapture(); return; // ends in WM_CAPTURECHANGED
                 case WM_CAPTURECHANGED:
                     _down = false;
-                    if (Dragging) { Dragging = false; if (Native.GetWindowRect(Handle, out r)) Moved(r.Left); }
+                    if (!Dragging) return;
+                    Dragging = false;
+                    if (_part != Part.Middle) Resized(_part == Part.Left);
+                    else if (Native.GetWindowRect(Handle, out r)) Moved(r.Left);
                     return;
                 case WM_RBUTTONUP: RightClick(); return;
             }

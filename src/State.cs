@@ -11,8 +11,12 @@ namespace AiUsageTaskbar
     {
         /// <summary>Distance from the taskbar's left edge at 100% scale, or null for the default place.</summary>
         public int? Offset { get; set; }
+        /// <summary>User's width, as pixels added to each gap at 100% scale.</summary>
+        public float Extra { get; set; }
+        /// <summary>Items the user turned off, such as "Codex.5h" or "Claude.week".</summary>
+        public List<string> Hidden { get; set; }
         public Dictionary<string, Usage> Last { get; set; }
-        public State() { Last = new Dictionary<string, Usage>(); }
+        public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); }
 
         static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiUsageTaskbar", "state.json"); } }
 
