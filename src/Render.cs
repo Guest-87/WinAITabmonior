@@ -187,12 +187,18 @@ namespace AiUsageTaskbar
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
                             var s = Percent(win, nowUtc, r.Remaining); var known = s != "–";
                             if (s.Length == 1 && known) s = "0" + s;
-                            // The number and its % sign are centered in the column as one.
-                            float sw = Width(m, s, value); var ink = Ink(s, value);
-                            float at = (float)Math.Round(center - (ink.X + (known ? sw + Ink("%", unit).Right : ink.Right)) / 2);
-                            LabelOver(g, five ? "5h" : "WK", label, t.Dim, at + sw / 2, Width(m, "8", value), scale, labelY);
-                            Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
-                            if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
+                            // "100%" is drawn a little smaller, so that the bar keeps its width and nothing touches.
+                            float fit = Math.Min(1, (number + gap / 2) / (Width(m, s, value) + percent));
+                            using (var vf = new Font(value.FontFamily, value.Size * fit, value.Style, GraphicsUnit.Pixel))
+                            using (var uf = new Font(unit.FontFamily, unit.Size * fit, unit.Style, GraphicsUnit.Pixel))
+                            {
+                                // The number and its % sign are centered in the column as one.
+                                float sw = Width(m, s, vf); var ink = Ink(s, vf);
+                                float at = (float)Math.Round(center - (ink.X + (known ? sw + Ink("%", uf).Right : ink.Right)) / 2);
+                                LabelOver(g, five ? "5h" : "WK", label, t.Dim, at + sw / 2, Width(m, "8", value), scale, labelY);
+                                Text(g, s, vf, ValueColor(win, r.Stale || !known, t), at, valueY);
+                                if (known) Text(g, "%", uf, t.Dim, at + sw, valueY + scale);
+                            }
                             center += number + gap;
                         }
                         x += w + between;
