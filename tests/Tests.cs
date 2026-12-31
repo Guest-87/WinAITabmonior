@@ -23,11 +23,14 @@ static class Tests {
     Eq(log.FiveHour.Percent, 44.0, "log fallback skips other limits and cut lines"); Eq(log.FetchedAtUtc.Hour, 3, "log keeps its own time");
     var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
     var cl = new ClaudeSource(dir);
-    Eq(Msg(() => cl.ReadToken(now)), "找不到 Claude Code 登入資料，請先登入 Claude Code", "no credentials");
+    Eq(Msg(() => cl.ReadToken(now)), "尚未登入，請按右鍵選「登入 Claude」", "no credentials");
     File.WriteAllText(cl.CredentialPath, "{\"claudeAiOauth\":{\"accessToken\":\"t\",\"expiresAt\":1000}}");
     Eq(Msg(() => cl.ReadToken(now)), "登入已過期，請開啟一次 Claude Code", "expired token");
     File.WriteAllText(cl.CredentialPath, "{\"claudeAiOauth\":{\"accessToken\":\"t\",\"expiresAt\":4102444800000}}");
     Eq(cl.ReadToken(now), "t", "valid token");
+    Directory.CreateDirectory(Path.Combine(dir,"claude-code","2.1.9")); Directory.CreateDirectory(Path.Combine(dir,"claude-code","2.1.10"));
+    foreach (var v in new[]{"2.1.9","2.1.10"}) File.WriteAllText(Path.Combine(dir,"claude-code",v,"claude.exe"), "");
+    Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(dir,"claude-code","2.1.10","claude.exe"), "newest bundled CLI by version");
     if (args.Length > 0) foreach (var light in new[]{false,true}) {
       var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} };
       var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c,Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };

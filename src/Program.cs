@@ -67,6 +67,7 @@ namespace AiUsageTaskbar
             _menu.Opening += (o, e) => auto.Checked = Autostart.Enabled;
             _menu.Items.Add("立即更新", null, (o, e) => { foreach (var m in _monitors) m.RefreshSoon(DateTime.UtcNow); });
             _menu.Items.Add(auto);
+            _menu.Items.Add("登入 Claude…", null, (o, e) => SignIn());
             _menu.Items.Add("回到預設位置", null, (o, e) => { _state.Offset = null; _state.Save(); Layout(); });
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Codex 用量網頁", null, (o, e) => Process.Start("https://chatgpt.com/codex/settings/usage"));
@@ -76,6 +77,12 @@ namespace AiUsageTaskbar
             _timer.Tick += (o, e) => Tick();
             _timer.Start();
             Tick();
+        }
+
+        static void SignIn()
+        {
+            if (!ClaudeCli.StartSignIn())
+                MessageBox.Show("這台電腦找不到 Claude Code。請先安裝 Claude Code，再試一次。", "AI Usage Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         void OnUsage()

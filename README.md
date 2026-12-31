@@ -3,7 +3,8 @@
 在 Windows 11 工作列上持續顯示 **Codex** 與 **Claude** 的 5 小時與每週用量（已使用的百分比）。
 
 ```
-● Codex  5h 12%  週 91%   ● Claude  5h 37%  週 72%
+● Codex   5h 12%  週 91%
+● Claude  5h 37%  週 72%
 ```
 
 ## 使用
@@ -12,7 +13,7 @@
 
 - **滑鼠停在上面**：顯示重置時間與更新時間
 - **左右拖曳**：移動位置
-- **右鍵**：立即更新、開機時自動啟動、回到預設位置、結束
+- **右鍵**：立即更新、開機時自動啟動、登入 Claude、回到預設位置、結束
 
 70% 以上顯示橘色，90% 以上顯示紅色。灰色代表資料可能不是最新，`–` 代表沒有資料。
 
@@ -23,9 +24,9 @@
 | Codex | `~/.codex/auth.json` | `chatgpt.com/backend-api/wham/usage`，失敗時改讀本機的 session 紀錄 | 3 分鐘 |
 | Claude | `~/.claude/.credentials.json` | `api.anthropic.com/api/oauth/usage` | 5 分鐘 |
 
-- 需要先在這台電腦登入 Codex 和 Claude Code。
+- 需要先在這台電腦登入 Codex 和 Claude Code。Claude 桌面版的登入不會共用給其他程式，所以只用桌面版的人要按右鍵選「登入 Claude…」登入一次。
 - 登入憑證只會讀取，並且只送到上表的官方主機；程式不會修改、記錄或另存憑證。
-- 程式不會自行更新過期的登入，以免把 Claude Code 或 Codex 登出。顯示「登入已過期」時，開啟一次該工具即可。
+- 程式不會自行更新過期的登入。Claude 的登入過期時，會在背景執行 `claude -p /usage`，由 Claude Code 自己更新（不耗用量）。如果仍顯示「登入已過期」，開啟一次該工具即可。
 - 這兩個查詢網址都不是公開文件化的 API，官方改版後可能失效。
 
 位置與最後一次的百分比存在 `%LOCALAPPDATA%\AiUsageTaskbar\state.json`。

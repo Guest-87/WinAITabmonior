@@ -128,21 +128,23 @@ namespace AiUsageTaskbar
 
         public Usage Fetch()
         {
-            var token = ReadToken(DateTime.UtcNow);
+            string token;
+            try { token = ReadToken(DateTime.UtcNow); }
+            catch (UsageException) when (File.Exists(CredentialPath) && ClaudeCli.RenewSignIn()) { token = ReadToken(DateTime.UtcNow); }
             return Parse(Http.Get("https://api.anthropic.com/api/oauth/usage", token,
                 r => r.Headers["anthropic-beta"] = "oauth-2025-04-20", "Claude Code"), DateTime.UtcNow);
         }
 
         public string ReadToken(DateTime nowUtc)
         {
-            if (!File.Exists(CredentialPath)) throw new UsageException("找不到 Claude Code 登入資料，請先登入 Claude Code");
+            if (!File.Exists(CredentialPath)) throw new UsageException("尚未登入，請按右鍵選「登入 Claude」");
             Dictionary<string, object> oauth;
             try { oauth = Json.Obj(Json.Parse(Files.ReadShared(CredentialPath)), "claudeAiOauth"); }
             catch (Exception) { throw new UsageException("無法讀取 Claude Code 登入資料"); }
             var token = Json.Str(oauth, "accessToken");
             if (string.IsNullOrEmpty(token)) throw new UsageException("Claude Code 尚未用訂閱帳號登入");
             var exp = Json.Num(oauth, "expiresAt");
-            // Refreshing rotates the refresh token and could sign Claude Code out, so that is left to Claude Code.
+            // Refreshing rotates the refresh token and could sign Claude Code out, so that is left to Claude Code (see ClaudeCli).
             if (exp.HasValue && Time.FromUnix(exp.Value / 1000) <= nowUtc) throw new UsageException("登入已過期，請開啟一次 Claude Code");
             return token;
         }
