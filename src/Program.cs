@@ -45,12 +45,18 @@ namespace AiUsageTaskbar
         }
     }
 
+    /// <summary>A menu that gets no taskbar button of its own while it has the focus.</summary>
+    internal sealed class BarMenu : ContextMenuStrip
+    {
+        protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle = (p.ExStyle | 0x80) & ~0x40000; return p; } }
+    }
+
     internal sealed class App : ApplicationContext
     {
         readonly State _state = State.Load();
         readonly List<Monitor> _monitors = new List<Monitor>();
         readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 500 };
-        readonly ContextMenuStrip _menu = new ContextMenuStrip();
+        readonly ContextMenuStrip _menu = new BarMenu();
         BarWindow _bar; LayeredWindow _panel;
         string _drawn; Size _size; Point _at; DateTime _hoverSince = DateTime.MaxValue;
 
@@ -349,7 +355,7 @@ namespace AiUsageTaskbar
                     Cursor.Current = PartAt(r, Cursor.Position.X) == Part.Middle ? Cursors.Default : Cursors.SizeWE;
                     m.Result = new IntPtr(1); return;
                 case WM_LBUTTONDOWN:
-                    if (Native.GetWindowRect(Handle, out _start)) { _down = true; _startX = Cursor.Position.X; _part = PartAt(_start, _startX); Native.SetCapture(Handle); }
+                    if (Native.GetWindowRect(Handle, out _start)) { _down = true; _startX = _start.Left + (short)((long)m.LParam & 0xFFFF); /* where the click was, as the pointer may have moved on */ _part = PartAt(_start, _startX); Native.SetCapture(Handle); }
                     return;
                 case WM_MOUSEMOVE:
                     var dx = Cursor.Position.X - _startX;

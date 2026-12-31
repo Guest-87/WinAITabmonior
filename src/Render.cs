@@ -97,14 +97,21 @@ namespace AiUsageTaskbar
 
         static void Text(Graphics g, string s, Font f, Color c, float x, float midY)
         {
-            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - f.GetHeight(g) / 2, StringFormat.GenericTypographic);
+            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, Snap(f, midY - f.GetHeight(g) / 2), StringFormat.GenericTypographic);
+        }
+
+        /// <summary>Moves text up or down so that its baseline falls on a whole pixel, which keeps small text sharp.</summary>
+        static float Snap(Font f, float y)
+        {
+            float baseline = y + f.Size * f.FontFamily.GetCellAscent(f.Style) / f.FontFamily.GetEmHeight(f.Style);
+            return y + (float)Math.Round(baseline) - baseline;
         }
 
         /// <summary>Centers the visible letters vertically. Centering the line instead leaves them off-center, because fonts add uneven space.</summary>
         static void MidText(Graphics g, string s, Font f, Color c, float x, float midY)
         {
             var r = Ink(s, f);
-            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
+            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, Snap(f, midY - r.Y - r.Height / 2), StringFormat.GenericTypographic);
         }
 
         /// <summary>Puts the first letter over the tens digit and the second over the ones digit. Letters too wide for that move apart evenly.</summary>
@@ -147,7 +154,7 @@ namespace AiUsageTaskbar
             extra = Math.Max(MinExtra, Math.Min(MaxExtra, extra));
             float h = 40 * scale, gap = (5 + extra) * scale, between = 4 * scale;
             float labelY = 12 * scale, valueY = 27 * scale;
-            using (var name = F(style.Family, 13.5f * fs, style.Bold))
+            using (var name = F(style.Family, 12.5f * fs, style.Bold))
             using (var label = F(style.Family, 11 * fs, style.Bold))
             using (var value = F(style.Family, 14 * fs, style.Bold))
             using (var unit = F(style.Family, 10.5f * fs, style.Bold))
@@ -163,6 +170,7 @@ namespace AiUsageTaskbar
                 var bmp = new Bitmap(Math.Max(1, (int)Math.Ceiling(total)), (int)Math.Ceiling(h), PixelFormat.Format32bppPArgb);
                 using (var g = Begin(bmp))
                 {
+                    g.Clear(Color.FromArgb(1, 0, 0, 0)); // invisible, but lets the space between the capsules take clicks
                     float x = 0;
                     foreach (var r in rows)
                     {
@@ -178,7 +186,7 @@ namespace AiUsageTaskbar
                             if (s.Length == 1 && known) s = "0" + s;
                             // The number and its % sign are centered in the column as one.
                             float sw = Width(m, s, value); var ink = Ink(s, value);
-                            float at = center - (ink.X + (known ? sw + Ink("%", unit).Right : ink.Right)) / 2;
+                            float at = (float)Math.Round(center - (ink.X + (known ? sw + Ink("%", unit).Right : ink.Right)) / 2);
                             LabelOver(g, five ? "5h" : "WK", label, t.Dim, at + sw / 2, Width(m, "8", value), scale, labelY);
                             Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
                             if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
