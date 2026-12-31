@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
+using System.Linq;
 
 namespace AiUsageTaskbar
 {
@@ -79,17 +80,17 @@ namespace AiUsageTaskbar
         }
 
         /// <summary>Widest and narrowest change to each gap, at 100% scale.</summary>
-        public const float MinExtra = -4, MaxExtra = 60;
+        public const float MinExtra = -3, MaxExtra = 60;
 
-        /// <summary>One capsule per service, side by side, with each label above its number.</summary>
+        /// <summary>One capsule per service, side by side: the name on the left, then each label above its number.</summary>
         /// <param name="extra">Added to each gap, at 100% scale. This is how the user's width is kept, so it still fits when the shown items change.</param>
         public static Bitmap Bar(IList<Row> rows, float scale, bool light, DateTime nowUtc, float extra = 0)
         {
             var t = Theme.For(light);
             extra = Math.Max(MinExtra, Math.Min(MaxExtra, extra));
-            float h = 40 * scale, gap = (7 + extra) * scale, space = 3 * scale, between = 4 * scale;
+            float h = 40 * scale, gap = (6 + extra) * scale, between = 4 * scale;
             float labelY = 12 * scale, valueY = 27 * scale;
-            using (var name = F(11 * scale, FontStyle.Bold))
+            using (var name = F(12 * scale, FontStyle.Bold))
             using (var label = F(11 * scale, FontStyle.Regular))
             using (var value = F(14 * scale, FontStyle.Bold))
             using (var unit = F(10.5f * scale, FontStyle.Regular))
@@ -98,39 +99,30 @@ namespace AiUsageTaskbar
             {
                 // Fixed columns, so the bar doesn't jump when a number changes. "100%" runs a little into the gaps.
                 float percent = Width(m, "%", unit), number = Width(m, "88", value) + percent;
-                Func<Row, List<float>> columns = r =>
-                {
-                    var c = new List<float>();
-                    foreach (var five in Shown(r)) c.Add(Math.Max(number, Width(m, five ? "5h" : "週", label) + (c.Count == 0 ? Width(m, r.Name, name) + space : 0)));
-                    return c;
-                };
-                float total = -between;
-                foreach (var r in rows) { total += between + gap; foreach (var c in columns(r)) total += c + gap; }
+                Func<Row, float> size = r => gap + Width(m, r.Name, name) + gap + Shown(r).Count() * (number + gap);
+                float total = rows.Sum(size) + between * (rows.Count - 1);
                 var bmp = new Bitmap(Math.Max(1, (int)Math.Ceiling(total)), (int)Math.Ceiling(h), PixelFormat.Format32bppPArgb);
                 using (var g = Begin(bmp))
                 {
                     float x = 0;
                     foreach (var r in rows)
                     {
-                        var cols = columns(r); float w = gap; int i = 0;
-                        foreach (var c in cols) w += c + gap;
+                        float w = size(r);
                         using (var p = Round(new RectangleF(x, 0, w - 1, h - 1), 24 * scale))
                         using (var b = new SolidBrush(t.Capsule)) g.FillPath(b, p);
-                        float left = x + gap;
+                        Text(g, r.Name, name, Darken(r.Accent, light), x + gap, h / 2);
+                        float center = x + gap + Width(m, r.Name, name) + gap + number / 2;
                         foreach (var five in Shown(r))
                         {
-                            var text = five ? "5h" : "週";
-                            float center = left + cols[i] / 2, nameW = i == 0 ? Width(m, r.Name, name) + space : 0;
-                            float at = center - (nameW + Width(m, text, label)) / 2;
-                            if (i == 0) Text(g, r.Name, name, Darken(r.Accent, light), at, labelY);
-                            Text(g, text, label, t.Dim, at + nameW, labelY);
+                            var text = five ? "5h" : "WK";
+                            Text(g, text, label, t.Dim, center - Width(m, text, label) / 2, labelY);
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
                             var s = Percent(win, nowUtc); var known = s != "–";
                             float sw = Width(m, s, value);
-                            at = center - (sw + (known ? percent : 0)) / 2;
+                            float at = center - (sw + (known ? percent : 0)) / 2;
                             Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
                             if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
-                            left += cols[i++] + gap;
+                            center += number + gap;
                         }
                         x += w + between;
                     }
@@ -145,7 +137,7 @@ namespace AiUsageTaskbar
         public static int Gaps(IEnumerable<Row> rows)
         {
             int n = 0;
-            foreach (var r in rows) n += 1 + (r.ShowFiveHour ? 1 : 0) + (r.ShowWeek ? 1 : 0);
+            foreach (var r in rows) n += 2 + (r.ShowFiveHour ? 1 : 0) + (r.ShowWeek ? 1 : 0);
             return n;
         }
 

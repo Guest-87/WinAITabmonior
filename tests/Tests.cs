@@ -35,11 +35,11 @@ static class Tests {
     Eq(ClaudeCli.Newest(Path.Combine(dir,"claude-code")), Path.Combine(nested,"claude.exe"), "bundled CLI one folder deeper");
     Func<bool,bool,float,int> width = (f5,wk,ex) => { using (var b = Render.Bar(new List<Row>{ new Row{Name="Codex",Usage=x,ShowFiveHour=f5,ShowWeek=wk} },1,false,now,ex)) return b.Width; };
     Eq(width(true,false,0) < width(true,true,0), true, "one item is narrower");
-    Eq(Math.Abs(width(true,true,10) - width(true,true,0) - 30) <= 1, true, "extra width goes to each of 3 gaps");
+    Eq(Math.Abs(width(true,true,10) - width(true,true,0) - 40) <= 1, true, "extra width goes to each of 4 gaps");
     Eq(width(true,true,-99), width(true,true,Render.MinExtra), "width has a minimum");
-    Eq(Render.Gaps(new List<Row>{ new Row(), new Row{ShowWeek=false} }), 5, "gap count");
+    Eq(Render.Gaps(new List<Row>{ new Row(), new Row{ShowWeek=false} }), 7, "gap count");
     if (args.Length > 0) { var l = new[]{ new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x,ShowFiveHour=false}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c,ShowWeek=false} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} } };
-      using (var o = new Bitmap(800,400)) using (var g = Graphics.FromImage(o)) { g.Clear(Color.FromArgb(32,34,38)); for (int k=0;k<4;k++) using (var b=Render.Bar(l[k],2,false,now,k==2?-4:k==3?14:0)) g.DrawImage(b,20,10+k*95,b.Width,b.Height); o.Save(Path.Combine(args[0],"options.png"),ImageFormat.Png); } }
+      using (var o = new Bitmap(800,400)) using (var g = Graphics.FromImage(o)) { g.Clear(Color.FromArgb(32,34,38)); for (int k=0;k<4;k++) using (var b=Render.Bar(l[k],2,false,now,k==2?-3:k==3?14:0)) g.DrawImage(b,20,10+k*95,b.Width,b.Height); o.Save(Path.Combine(args[0],"options.png"),ImageFormat.Png); } }
     if (args.Length > 0) { using (var b=Render.Bar(new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} },1,false,now)) Console.WriteLine("bar at 100%: "+b.Width+"x"+b.Height); } if (args.Length > 0) foreach (var light in new[]{false,true}) {
       var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=c} };
       var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",Accent=Render.ClaudeAccent,Usage=new Usage{FiveHour=new Window{Percent=100},Week=new Window{Percent=100}},Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
