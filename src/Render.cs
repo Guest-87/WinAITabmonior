@@ -73,14 +73,14 @@ namespace AiUsageTaskbar
             using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - f.GetHeight(g) / 2, StringFormat.GenericTypographic);
         }
 
-        /// <summary>Centers the visible letters. Centering the line instead leaves them off-center, because fonts add uneven space.</summary>
-        static void Centered(Graphics g, string s, Font f, Color c, float midX, float midY)
+        /// <summary>Centers the visible letters vertically. Centering the line instead leaves them off-center, because fonts add uneven space.</summary>
+        static void MidText(Graphics g, string s, Font f, Color c, float x, float midY)
         {
             using (var p = new GraphicsPath())
             {
                 p.AddString(s, f.FontFamily, (int)f.Style, f.Size, PointF.Empty, StringFormat.GenericTypographic);
                 var r = p.GetBounds();
-                using (var b = new SolidBrush(c)) g.DrawString(s, f, b, midX - r.X - r.Width / 2, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
+                using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
             }
         }
 
@@ -126,7 +126,7 @@ namespace AiUsageTaskbar
                         float w = size(r);
                         using (var p = Round(new RectangleF(x, 0, w - 1, h - 1), 24 * scale))
                         using (var b = new SolidBrush(t.Capsule)) g.FillPath(b, p);
-                        Centered(g, r.BarName, name, Darken(r.Accent, light), x + gap + names / 2, (h - 1) / 2);
+                        MidText(g, r.BarName, name, Darken(r.Accent, light), x + gap, (h - 1) / 2);
                         float center = x + gap + names + gap + number / 2;
                         foreach (var five in Shown(r))
                         {
