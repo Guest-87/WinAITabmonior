@@ -89,7 +89,7 @@ namespace AiUsageTaskbar
         {
             var g = Graphics.FromImage(b);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAlias; // ClearType can't be used on a transparent bitmap
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // ClearType can't be used on a transparent bitmap
             return g;
         }
 
@@ -136,7 +136,7 @@ namespace AiUsageTaskbar
         }
 
         /// <summary>Widest and narrowest change to each gap, at 100% scale.</summary>
-        public const float MinExtra = -3, MaxExtra = 60;
+        public const float MinExtra = -2, MaxExtra = 60;
 
         /// <summary>One capsule per service, side by side: the name on the left, then each label above its number.</summary>
         /// <param name="extra">Added to each gap, at 100% scale. This is how the user's width is kept, so it still fits when the shown items change.</param>
@@ -145,12 +145,12 @@ namespace AiUsageTaskbar
             var t = Theme.For(light);
             style = style ?? new TextStyle(); float fs = scale * style.Factor;
             extra = Math.Max(MinExtra, Math.Min(MaxExtra, extra));
-            float h = 40 * scale, gap = (6 + extra) * scale, between = 4 * scale;
+            float h = 40 * scale, gap = (5 + extra) * scale, between = 4 * scale;
             float labelY = 12 * scale, valueY = 27 * scale;
-            using (var name = F(style.Family, 12 * fs, style.Bold))
-            using (var label = F(style.Family, 11 * fs, false))
+            using (var name = F(style.Family, 13.5f * fs, style.Bold))
+            using (var label = F(style.Family, 11 * fs, style.Bold))
             using (var value = F(style.Family, 14 * fs, style.Bold))
-            using (var unit = F(style.Family, 10.5f * fs, false))
+            using (var unit = F(style.Family, 10.5f * fs, style.Bold))
             using (var probe = new Bitmap(1, 1))
             using (var m = Begin(probe))
             {
