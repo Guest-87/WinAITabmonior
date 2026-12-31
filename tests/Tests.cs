@@ -43,6 +43,7 @@ static class Tests {
     Eq(new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<State>("{\"Offset\":5,\"Last\":{}}").Text.Size, 2, "old settings file gets text defaults");
     Eq(Render.Percent(new Window{Percent=58}, now, true), "42", "remaining matches Codex's own screen");
     Eq(Render.Percent(new Window{Percent=99.6}, now, true), "1", "0 left only at the limit");
+    Eq(new State().Remaining, true, "shows remaining by default");
     Eq(Render.Gaps(new List<Row>{ new Row(), new Row{ShowWeek=false} }), 7, "gap count");
     if (args.Length > 0) { var l = new[]{ new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x,ShowFiveHour=false}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c,ShowWeek=false} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} } };
       using (var o = new Bitmap(800,400)) using (var g = Graphics.FromImage(o)) { g.Clear(Color.FromArgb(32,34,38)); for (int k=0;k<4;k++) using (var b=Render.Bar(l[k],2,false,now,k==2?-2:k==3?14:0)) g.DrawImage(b,20,10+k*95,b.Width,b.Height); o.Save(Path.Combine(args[0],"options.png"),ImageFormat.Png); } }

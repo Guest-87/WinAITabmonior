@@ -19,7 +19,7 @@ namespace AiUsageTaskbar
         public bool Remaining { get; set; }
         public TextStyle Text { get; set; }
         public Dictionary<string, Usage> Last { get; set; }
-        public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); Text = new TextStyle(); }
+        public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); Text = new TextStyle(); Remaining = true; }
 
         static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiUsageTaskbar", "state.json"); } }
 
