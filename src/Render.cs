@@ -30,8 +30,8 @@ namespace AiUsageTaskbar
             public static Theme For(bool light)
             {
                 return light
-                    ? new Theme { Capsule = Color.FromArgb(22, 0, 0, 0), Panel = Color.FromArgb(250, 249, 249, 249), Text = Color.FromArgb(28, 28, 28), Dim = Color.FromArgb(96, 96, 96), Warn = Color.FromArgb(168, 92, 0), Crit = Color.FromArgb(200, 30, 30) }
-                    : new Theme { Capsule = Color.FromArgb(38, 255, 255, 255), Panel = Color.FromArgb(250, 44, 44, 44), Text = Color.White, Dim = Color.FromArgb(185, 185, 185), Warn = Color.FromArgb(255, 180, 60), Crit = Color.FromArgb(255, 110, 110) };
+                    ? new Theme { Capsule = Color.FromArgb(22, 0, 0, 0), Panel = Color.FromArgb(250, 249, 249, 249), Text = Color.FromArgb(28, 28, 28), Dim = Color.FromArgb(80, 80, 80), Warn = Color.FromArgb(168, 92, 0), Crit = Color.FromArgb(200, 30, 30) }
+                    : new Theme { Capsule = Color.FromArgb(38, 255, 255, 255), Panel = Color.FromArgb(250, 44, 44, 44), Text = Color.White, Dim = Color.FromArgb(208, 208, 208), Warn = Color.FromArgb(255, 180, 60), Crit = Color.FromArgb(255, 110, 110) };
             }
         }
 

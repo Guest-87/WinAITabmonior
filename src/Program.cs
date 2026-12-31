@@ -166,7 +166,8 @@ namespace AiUsageTaskbar
             if (_bar != null) _bar.Dispose();
             if (_panel != null) _panel.Dispose();
             _bar = new BarWindow(tray); _panel = new LayeredWindow(tray); _drawn = null;
-            _bar.RightClick += () => { _panel.Hide(); _menu.Show(Cursor.Position, ToolStripDropDownDirection.AboveRight); };
+            _bar.RightClick += () => { _panel.Hide(); _menu.Show(Cursor.Position, ToolStripDropDownDirection.AboveRight);
+                Native.SetForegroundWindow(_menu.Handle); }; // the bar never takes focus, and without it Esc and outside clicks don't close the menu
             _bar.Moved += x =>
             {
                 Native.RECT r; if (!Native.GetWindowRect(tray, out r)) return;
