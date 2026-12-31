@@ -3,8 +3,8 @@
 在 Windows 11 工作列上持續顯示 **Codex** 與 **Claude** 的 5 小時與每週用量（已使用的百分比）。
 
 ```
-(         5h   WK  ) (          5h   WK  )
-( Codex  12%  91%  ) ( Claude  37%  72%  )
+(         5h   WK  ) (         5h   WK  )
+( Codex  12%  91%  ) ( Claud  37%  72%  )
 ```
 
 ## 使用

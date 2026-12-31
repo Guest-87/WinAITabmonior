@@ -160,7 +160,7 @@ namespace AiUsageTaskbar
         List<Row> Rows()
         {
             var now = DateTime.UtcNow;
-            return _monitors.Where(m => IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)).Select(m => new Row { ShowFiveHour = IsShown(m.Source.Name, true), ShowWeek = IsShown(m.Source.Name, false), Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
+            return _monitors.Where(m => IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)).Select(m => new Row { ShortName = m.Source is ClaudeSource ? "Claud" : null, ShowFiveHour = IsShown(m.Source.Name, true), ShowWeek = IsShown(m.Source.Name, false), Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
         }
 
         static bool LightTaskbar()

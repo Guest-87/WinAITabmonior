@@ -13,6 +13,9 @@ namespace AiUsageTaskbar
     public sealed class Row
     {
         public string Name;
+        /// <summary>Shown on the taskbar, where space is short. Null means Name.</summary>
+        public string ShortName;
+        public string BarName { get { return ShortName ?? Name; } }
         public Color Accent;
         public Usage Usage;
         public bool Stale;
@@ -70,6 +73,17 @@ namespace AiUsageTaskbar
             using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - f.GetHeight(g) / 2, StringFormat.GenericTypographic);
         }
 
+        /// <summary>Centers the visible letters. Centering the line instead leaves them off-center, because fonts add uneven space.</summary>
+        static void Centered(Graphics g, string s, Font f, Color c, float midX, float midY)
+        {
+            using (var p = new GraphicsPath())
+            {
+                p.AddString(s, f.FontFamily, (int)f.Style, f.Size, PointF.Empty, StringFormat.GenericTypographic);
+                var r = p.GetBounds();
+                using (var b = new SolidBrush(c)) g.DrawString(s, f, b, midX - r.X - r.Width / 2, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
+            }
+        }
+
         static GraphicsPath Round(RectangleF r, float d)
         {
             var p = new GraphicsPath();
@@ -99,7 +113,9 @@ namespace AiUsageTaskbar
             {
                 // Fixed columns, so the bar doesn't jump when a number changes. "100%" runs a little into the gaps.
                 float percent = Width(m, "%", unit), number = Width(m, "88", value) + percent;
-                Func<Row, float> size = r => gap + Width(m, r.Name, name) + gap + Shown(r).Count() * (number + gap);
+                // One name width for all, so that the capsules match.
+                float names = rows.Select(r => Width(m, r.BarName, name)).DefaultIfEmpty(0).Max();
+                Func<Row, float> size = r => gap + names + gap + Shown(r).Count() * (number + gap);
                 float total = rows.Sum(size) + between * (rows.Count - 1);
                 var bmp = new Bitmap(Math.Max(1, (int)Math.Ceiling(total)), (int)Math.Ceiling(h), PixelFormat.Format32bppPArgb);
                 using (var g = Begin(bmp))
@@ -110,8 +126,8 @@ namespace AiUsageTaskbar
                         float w = size(r);
                         using (var p = Round(new RectangleF(x, 0, w - 1, h - 1), 24 * scale))
                         using (var b = new SolidBrush(t.Capsule)) g.FillPath(b, p);
-                        Text(g, r.Name, name, Darken(r.Accent, light), x + gap, h / 2);
-                        float center = x + gap + Width(m, r.Name, name) + gap + number / 2;
+                        Centered(g, r.BarName, name, Darken(r.Accent, light), x + gap + names / 2, (h - 1) / 2);
+                        float center = x + gap + names + gap + number / 2;
                         foreach (var five in Shown(r))
                         {
                             var text = five ? "5h" : "WK";
