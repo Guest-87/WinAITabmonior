@@ -76,11 +76,17 @@ namespace AiUsageTaskbar
         /// <summary>Centers the visible letters vertically. Centering the line instead leaves them off-center, because fonts add uneven space.</summary>
         static void MidText(Graphics g, string s, Font f, Color c, float x, float midY)
         {
+            var r = Ink(s, f);
+            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
+        }
+
+        /// <summary>The area the letters really cover when drawn at 0,0.</summary>
+        static RectangleF Ink(string s, Font f)
+        {
             using (var p = new GraphicsPath())
             {
                 p.AddString(s, f.FontFamily, (int)f.Style, f.Size, PointF.Empty, StringFormat.GenericTypographic);
-                var r = p.GetBounds();
-                using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, midY - r.Y - r.Height / 2, StringFormat.GenericTypographic);
+                return p.GetBounds();
             }
         }
 
@@ -131,11 +137,14 @@ namespace AiUsageTaskbar
                         foreach (var five in Shown(r))
                         {
                             var text = five ? "5h" : "WK";
-                            Text(g, text, label, t.Dim, center - Width(m, text, label) / 2, labelY);
+                            var ink = Ink(text, label);
+                            Text(g, text, label, t.Dim, center - ink.X - ink.Width / 2, labelY);
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
                             var s = Percent(win, nowUtc); var known = s != "–";
-                            float sw = Width(m, s, value);
-                            float at = center - (sw + (known ? percent : 0)) / 2;
+                            if (s.Length == 1 && known) s = "0" + s;
+                            // The number and its % sign are centered as one, under the label.
+                            float sw = Width(m, s, value); ink = Ink(s, value);
+                            float at = center - (ink.X + (known ? sw + Ink("%", unit).Right : ink.Right)) / 2;
                             Text(g, s, value, ValueColor(win, r.Stale || !known, t), at, valueY);
                             if (known) Text(g, "%", unit, t.Dim, at + sw, valueY + scale);
                             center += number + gap;
