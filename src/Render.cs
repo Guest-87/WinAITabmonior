@@ -21,6 +21,8 @@ namespace AiUsageTaskbar
         public bool Stale;
         public string Error;
         public bool ShowFiveHour = true, ShowWeek = true;
+        /// <summary>Show what is left instead of what is used. Colors go by use either way.</summary>
+        public bool Remaining;
     }
 
     /// <summary>The user's text settings.</summary>
@@ -54,11 +56,12 @@ namespace AiUsageTaskbar
         static Color Darken(Color c, bool light) { return light ? Color.FromArgb(c.R * 6 / 10, c.G * 6 / 10, c.B * 6 / 10) : c; }
 
         /// <summary>The number, or "–" when it is unknown or its window has since reset.</summary>
-        public static string Percent(Window w, DateTime nowUtc)
+        public static string Percent(Window w, DateTime nowUtc, bool remaining = false)
         {
             if (w == null || (w.ResetsAtUtc.HasValue && w.ResetsAtUtc.Value <= nowUtc)) return "–";
-            // Round down, so that 100 only shows when the limit is really reached.
-            return ((int)Math.Floor(Math.Max(0, Math.Min(100, w.Percent)) + 1e-6)).ToString(CultureInfo.InvariantCulture);
+            // Used rounds down, so that 100 used (or 0 left) only shows when the limit is really reached.
+            int used = (int)Math.Floor(Math.Max(0, Math.Min(100, w.Percent)) + 1e-6);
+            return (remaining ? 100 - used : used).ToString(CultureInfo.InvariantCulture);
         }
 
         static Color ValueColor(Window w, bool stale, Theme t)
@@ -182,7 +185,7 @@ namespace AiUsageTaskbar
                         foreach (var five in Shown(r))
                         {
                             var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
-                            var s = Percent(win, nowUtc); var known = s != "–";
+                            var s = Percent(win, nowUtc, r.Remaining); var known = s != "–";
                             if (s.Length == 1 && known) s = "0" + s;
                             // The number and its % sign are centered in the column as one.
                             float sw = Width(m, s, value); var ink = Ink(s, value);
@@ -246,14 +249,15 @@ namespace AiUsageTaskbar
                     foreach (var five in new[] { true, false })
                     {
                         var win = r.Usage == null ? null : five ? r.Usage.FiveHour : r.Usage.Week;
-                        var s = Percent(win, nowUtc);
-                        Text(g, (five ? "5 小時  " : "每週  ") + (s == "–" ? s : s + "%"), text, ValueColor(win, r.Stale || s == "–", t), pad, y + line / 2);
+                        var s = Percent(win, nowUtc, r.Remaining);
+                        Text(g, (five ? "5 小時  " : "每週  ") + (s == "–" ? s : (r.Remaining ? "剩餘 " : "已用 ") + s + "%"), text, ValueColor(win, r.Stale || s == "–", t), pad, y + line / 2);
                         var reset = ResetText(win, nowUtc);
                         Text(g, reset, text, t.Dim, right - Width(g, reset, text), y + line / 2);
                         y += line;
                         using (var p = Round(new RectangleF(pad, y, w - 2 * pad, meter), meter)) using (var b = new SolidBrush(Color.FromArgb(50, 128, 128, 128))) g.FillPath(b, p);
-                        if (win != null && s != "–" && win.Percent > 0)
-                            using (var p = Round(new RectangleF(pad, y, Math.Max(meter, (w - 2 * pad) * (float)Math.Min(100, win.Percent) / 100), meter), meter))
+                        float shown = win == null ? 0 : (float)Math.Max(0, Math.Min(100, r.Remaining ? 100 - win.Percent : win.Percent));
+                        if (s != "–" && shown > 0)
+                            using (var p = Round(new RectangleF(pad, y, Math.Max(meter, (w - 2 * pad) * shown / 100), meter), meter))
                             using (var b = new SolidBrush(r.Stale ? t.Dim : win.Percent >= 70 ? ValueColor(win, false, t) : accent)) g.FillPath(b, p);
                         y += meter + 5 * scale;
                     }

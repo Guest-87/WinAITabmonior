@@ -74,6 +74,7 @@ namespace AiUsageTaskbar
             _menu.Items.Add("立即更新", null, (o, e) => { foreach (var m in _monitors) m.RefreshSoon(DateTime.UtcNow); });
             _menu.Items.Add(auto);
             _menu.Items.Add(ShownMenu());
+            _menu.Items.Add(Choice("數字代表", new[] { "已用", "剩餘" }, () => _state.Remaining ? 1 : 0, i => _state.Remaining = i == 1));
             _menu.Items.Add(WidthMenu());
             _menu.Items.Add(FontMenu());
             _menu.Items.Add(Choice("字型大小", new[] { "小", "中", "大" }, () => _state.Text.Size, i => _state.Text.Size = i));
@@ -212,7 +213,7 @@ namespace AiUsageTaskbar
         List<Row> Rows()
         {
             var now = DateTime.UtcNow;
-            return _monitors.Where(m => IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)).Select(m => new Row { ShortName = m.Source is ClaudeSource ? "Claud" : null, ShowFiveHour = IsShown(m.Source.Name, true), ShowWeek = IsShown(m.Source.Name, false), Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
+            return _monitors.Where(m => IsShown(m.Source.Name, true) || IsShown(m.Source.Name, false)).Select(m => new Row { Remaining = _state.Remaining, ShortName = m.Source is ClaudeSource ? "Claud" : null, ShowFiveHour = IsShown(m.Source.Name, true), ShowWeek = IsShown(m.Source.Name, false), Name = m.Source.Name, Accent = m.Source is CodexSource ? Render.CodexAccent : Render.ClaudeAccent, Usage = m.Usage, Stale = m.IsStale(now), Error = m.Error }).ToList();
         }
 
         static bool LightTaskbar()
@@ -245,7 +246,7 @@ namespace AiUsageTaskbar
 
             var scale = Native.GetDpiForWindow(tray) / 96f; var light = LightTaskbar(); var now = DateTime.UtcNow;
             var rows = Rows();
-            var key = scale + "|" + light + "|" + _state.Extra + "|" + _state.Text.Family + _state.Text.Size + _state.Text.Bold + "|" + string.Join("|", rows.Select(r => r.Name + r.ShowFiveHour + r.ShowWeek + r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
+            var key = scale + "|" + light + "|" + _state.Extra + "|" + _state.Remaining + "|" + _state.Text.Family + _state.Text.Size + _state.Text.Bold + "|" + string.Join("|", rows.Select(r => r.Name + r.ShowFiveHour + r.ShowWeek + r.Stale + ":" + (r.Usage == null ? "" : Render.Percent(r.Usage.FiveHour, now) + "/" + Render.Percent(r.Usage.Week, now))));
             if (key != _drawn || !_bar.Visible || At(bar, tray, scale) != _at)
                 using (var bmp = Render.Bar(rows, scale, light, now, _state.Extra, _state.Text))
                 {

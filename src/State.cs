@@ -15,6 +15,8 @@ namespace AiUsageTaskbar
         public float Extra { get; set; }
         /// <summary>Items the user turned off, such as "Codex.5h" or "Claude.week".</summary>
         public List<string> Hidden { get; set; }
+        /// <summary>Show what is left instead of what is used.</summary>
+        public bool Remaining { get; set; }
         public TextStyle Text { get; set; }
         public Dictionary<string, Usage> Last { get; set; }
         public State() { Last = new Dictionary<string, Usage>(); Hidden = new List<string>(); Text = new TextStyle(); }

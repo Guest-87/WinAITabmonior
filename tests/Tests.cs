@@ -41,12 +41,14 @@ static class Tests {
     Eq(styled(0,true) < styled(1,true) && styled(1,true) < styled(2,true), true, "text sizes, unknown font falls back");
     Eq(styled(1,false) <= styled(1,true), true, "regular weight");
     Eq(new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<State>("{\"Offset\":5,\"Last\":{}}").Text.Size, 2, "old settings file gets text defaults");
+    Eq(Render.Percent(new Window{Percent=58}, now, true), "42", "remaining matches Codex's own screen");
+    Eq(Render.Percent(new Window{Percent=99.6}, now, true), "1", "0 left only at the limit");
     Eq(Render.Gaps(new List<Row>{ new Row(), new Row{ShowWeek=false} }), 7, "gap count");
     if (args.Length > 0) { var l = new[]{ new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x,ShowFiveHour=false}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c,ShowWeek=false} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} }, new[]{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} } };
       using (var o = new Bitmap(800,400)) using (var g = Graphics.FromImage(o)) { g.Clear(Color.FromArgb(32,34,38)); for (int k=0;k<4;k++) using (var b=Render.Bar(l[k],2,false,now,k==2?-2:k==3?14:0)) g.DrawImage(b,20,10+k*95,b.Width,b.Height); o.Save(Path.Combine(args[0],"options.png"),ImageFormat.Png); } }
     if (args.Length > 0) { using (var b=Render.Bar(new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} },1,false,now)) Console.WriteLine("bar at 100%: "+b.Width+"x"+b.Height); } if (args.Length > 0) foreach (var light in new[]{false,true}) {
       var rows = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=c} };
-      var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=new Usage{FiveHour=new Window{Percent=100},Week=new Window{Percent=7}},Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
+      var stale = new List<Row>{ new Row{Name="Codex",Accent=Render.CodexAccent,Usage=x,Remaining=true}, new Row{Name="Claude",ShortName="Claud",Accent=Render.ClaudeAccent,Usage=new Usage{FiveHour=new Window{Percent=100},Week=new Window{Percent=7}},Stale=true,Error="登入已過期，請開啟一次 Claude Code"} };
       using (var o = new Bitmap(1300,760)) using (var g = Graphics.FromImage(o)) {
         g.Clear(light?Color.FromArgb(235,238,242):Color.FromArgb(32,34,38)); int i=0;
         foreach (var set in new[]{rows,stale}) { using (var b=Render.Bar(set,2,light,now)) g.DrawImage(b,20,20+i*80,b.Width,b.Height); using (var p=Render.Panel(set,1.8f,light,now)) g.DrawImage(p,20+i*620,200,p.Width,p.Height); i++; }
