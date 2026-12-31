@@ -9,7 +9,7 @@
 
 ## 使用
 
-執行 `AiUsageTaskbar.exe`。不需要安裝，也不需要系統管理員權限（使用 Windows 11 內建的 .NET Framework 4.8）。
+從 [Releases](https://github.com/Guest-87/WinAITabmonior/releases/latest) 下載 `AiUsageTaskbar.exe` 後直接執行。不需要安裝，也不需要系統管理員權限（使用 Windows 11 內建的 .NET Framework 4.8）。
 
 - **滑鼠停在上面**：顯示重置時間與更新時間
 - **左右拖曳**：移動位置

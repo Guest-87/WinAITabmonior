@@ -72,7 +72,7 @@ namespace AiUsageTaskbar
             req.Timeout = req.ReadWriteTimeout = 20000;
             req.AllowAutoRedirect = false; // never forward the token to another host
             req.Accept = "application/json";
-            req.UserAgent = "ai-usage-taskbar/0.1";
+            req.UserAgent = "ai-usage-taskbar/1.0";
             req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
             if (configure != null) configure(req);
             try
